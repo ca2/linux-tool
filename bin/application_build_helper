@@ -45,7 +45,11 @@ case $option in
 esac
 
 if [[ $option == --initialize-project-root ]]; then
-    template="$bin/../project_root/shell"
+    template="$project_tool/project_root/shell"
+    if [[ ! -s "$template" ]] || LC_ALL=C grep -q $'\r' "$template"; then
+        printf 'The workspace shell template must be nonempty and use LF line endings: %s\n' "$template" >&2
+        exit 1
+    fi
     mkdir -p -- "$checkout/tool" || exit 1
     if [[ ! -x "$checkout/tool/shell" ]] || ! cmp -s -- "$template" "$checkout/tool/shell"; then
         install -m 755 -- "$template" "$checkout/tool/shell" || exit 1
@@ -55,6 +59,11 @@ if [[ $option == --initialize-project-root ]]; then
             printf '\n%s\n' "$rule" >> "$checkout/.gitignore" || exit 1
         fi
     done
+    attributes="$checkout/.gitattributes"
+    shell_rule='/tool/shell text eol=lf'
+    if ! grep -Fxq -- "$shell_rule" "$attributes" 2>/dev/null; then
+        printf '\n%s\n' "$shell_rule" >> "$attributes" || exit 1
+    fi
     exit 0
 fi
 
