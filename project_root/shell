@@ -5,8 +5,12 @@ run_workspace_shell() {
     local checkout shell_script initializer initialized_root
     checkout=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P) || return 1
     shell_script="$checkout/operating_system/operating_system-linux/tool/shell"
-    if [[ ! -f "$shell_script" ]]; then
-        printf '%s\n' 'The Linux tool submodule is missing. Run git submodule update --init --recursive.' >&2
+    local standalone_shell="${CA2_LINUX_TOOL_DIR:-$HOME/code/operating_system/tool}/shell"
+    if [[ -r "$standalone_shell" && -x "${standalone_shell%/*}/bin/initialize_project_root_instance" ]]; then
+        shell_script="$standalone_shell"
+    fi
+    if [[ ! -r "$shell_script" ]]; then
+        printf 'Missing workspace shell: %s\n' "$standalone_shell" >&2
         return 1
     fi
 
@@ -21,10 +25,10 @@ run_workspace_shell() {
     fi
 
     if [[ ${BASH_SOURCE[0]} != "$0" ]]; then
-        . "$shell_script"
+        CA2_LINUX_TOOL_DIR="${shell_script%/*}" CA2_PROJECT_ROOT="$checkout" . "$shell_script"
     else
         cd -- "$checkout" || return 1
-        exec bash "$shell_script"
+        CA2_LINUX_TOOL_DIR="${shell_script%/*}" CA2_PROJECT_ROOT="$checkout" exec bash "$shell_script"
     fi
 }
 

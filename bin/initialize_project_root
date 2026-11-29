@@ -1,3 +1,39 @@
-#!/usr/bin/env sh
+#!/usr/bin/env bash
+set -e
 
-exec "$(dirname -- "$0")/application_build_helper" --initialize-project-root "$@"
+bin=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+case $# in
+    0) checkout=. ;;
+    1) checkout=$1; [[ $checkout != --* ]] || checkout= ;;
+    2) checkout=; [[ $1 != --root ]] || checkout=$2 ;;
+    *) checkout= ;;
+esac
+if [[ -z $checkout ]]; then
+    printf '%s\n' 'Usage: initialize_project_root [CHECKOUT | --root CHECKOUT]' >&2
+    exit 2
+fi
+
+root=$(git -C "$checkout" rev-parse --show-toplevel)
+template="$bin/../project_root/shell"
+bash -n "$template"
+mkdir -p -- "$root/tool"
+destination="$root/tool/shell"
+if ! cmp -s -- "$template" "$destination"; then
+    install -m 755 -- "$template" "$destination"
+fi
+chmod a+x -- "$destination"
+
+append_rule() {
+    local file=$1 rule=$2
+    if [[ ! -f $file ]] || ! grep -Fqx -- "$rule" "$file"; then
+        if [[ -s $file && $(tail -c 1 -- "$file" | wc -l) == 0 ]]; then
+            printf '\n' >> "$file"
+        fi
+        printf '%s\n' "$rule" >> "$file"
+    fi
+}
+
+append_rule "$root/.gitignore" '/shell.desktop'
+append_rule "$root/.gitignore" '/_project_root_instance/'
+append_rule "$root/.gitattributes" '/tool/shell text eol=lf'
+printf 'Prepared commit-ready tool/shell, .gitignore and .gitattributes in %s\n' "$root"

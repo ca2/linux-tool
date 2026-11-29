@@ -2,11 +2,13 @@
 
 ca2_run_linux_tool_shell() {
     unset -f ca2_run_linux_tool_shell
-    local tool_dir architecture tool_path project_environment
+    local tool_dir architecture tool_path project_environment remaining_path entry
     tool_dir=$(cd -- "${CA2_LINUX_TOOL_DIR:-$(dirname -- "${BASH_SOURCE[0]}")}" && pwd -P) || return 1
     architecture=$(uname -m) || return 1
 
-    if [[ "$tool_dir" == */operating_system/operating_system-linux/tool ]]; then
+    if [[ -n ${CA2_PROJECT_ROOT:-} ]]; then
+        project_environment="$CA2_PROJECT_ROOT/_project_root_instance/_environment"
+    elif [[ "$tool_dir" == */operating_system/operating_system-linux/tool ]]; then
         project_environment="${tool_dir%/operating_system/operating_system-linux/tool}/_project_root_instance/_environment"
     fi
     if [[ -r "${project_environment:-}" ]]; then
@@ -17,9 +19,18 @@ ca2_run_linux_tool_shell() {
     fi
 
     tool_path="$tool_dir/bin:$tool_dir/bin/$architecture:$tool_dir/posix/bin"
-    if [[ ${PATH:-} != "$tool_path" && ${PATH:-} != "$tool_path:"* ]]; then
-        export PATH="$tool_path${PATH:+:$PATH}"
-    fi
+    # The project environment can add the same directories in a different order.
+    remaining_path=${PATH:+$PATH:}
+    PATH=$tool_path
+    while [[ -n $remaining_path ]]; do
+        entry=${remaining_path%%:*}
+        remaining_path=${remaining_path#*:}
+        case $entry in
+            "$tool_dir/bin"|"$tool_dir/bin/$architecture"|"$tool_dir/posix/bin") ;;
+            *) PATH+=":$entry" ;;
+        esac
+    done
+    export PATH
 
     if ! . "$tool_dir/bin/defer_ssh_agent"; then
         printf '%s\n' 'Could not initialize the fallback SSH agent.' >&2
