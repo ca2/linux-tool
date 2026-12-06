@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+
+run_workspace_shell() {
+    unset -f run_workspace_shell
+    local checkout shell_script initializer instance_dir
+    checkout=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P) || return 1
+    shell_script="${CA2_LINUX_TOOL_DIR:-$HOME/code/operating_system/tool}/shell"
+    if [[ ! -r "$shell_script" ]]; then
+        printf 'Missing workspace shell: %s\n' "$shell_script" >&2
+        return 1
+    fi
+
+    instance_dir="$checkout/_project_root_instance"
+    if [[ ! -r "$instance_dir/_environment" || ! -r "$instance_dir/github_write_access.txt" ]]; then
+        initializer="${shell_script%/*}/bin/initialize_project_root_instance"
+        if [[ ! -x "$initializer" ]]; then
+            printf 'Missing or non-executable workspace initializer: %s\n' "$initializer" >&2
+            return 1
+        fi
+        "$initializer" --root "$checkout" || return
+    fi
+
+    if [[ ${BASH_SOURCE[0]} != "$0" ]]; then
+        CA2_LINUX_TOOL_DIR="${shell_script%/*}" CA2_PROJECT_ROOT="$checkout" . "$shell_script"
+    else
+        cd -- "$checkout" || return 1
+        CA2_LINUX_TOOL_DIR="${shell_script%/*}" CA2_PROJECT_ROOT="$checkout" exec bash "$shell_script"
+    fi
+}
+
+run_workspace_shell
