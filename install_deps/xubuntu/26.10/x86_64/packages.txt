@@ -5,7 +5,7 @@ pkg-config
 libcairo2-dev
 zlib1g-dev
 libfreeimage-dev
-libidn11-dev
+libidn-dev
 libncurses-dev
 libpango1.0-dev
 libssl-dev
